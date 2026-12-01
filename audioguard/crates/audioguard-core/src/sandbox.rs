@@ -305,6 +305,23 @@ impl LandlockPolicy {
     }
 }
 
+impl LandlockPolicy {
+    /// Policy for the desktop GUI: the inspector policy plus read/write access
+    /// to GPU device nodes (OpenGL rendering) and shared memory. Audio device
+    /// nodes stay unreachable.
+    pub fn gui(extra_write: &[PathBuf]) -> Self {
+        let mut p = Self::inspector(true, extra_write);
+        let mut w = vec![PathBuf::from("/dev/dri"), PathBuf::from("/dev/shm")];
+        for e in crate::util::list_dir(Path::new("/dev")) {
+            if e.starts_with("nvidia") {
+                w.push(PathBuf::from("/dev").join(e));
+            }
+        }
+        p.write.extend(w);
+        p
+    }
+}
+
 pub fn landlock_abi() -> Result<u32, String> {
     // SAFETY: documented way to query the ABI version.
     let v = unsafe {

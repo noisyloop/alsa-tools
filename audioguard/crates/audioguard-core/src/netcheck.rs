@@ -55,6 +55,32 @@ fn socket_table(file: &str, inode_col: usize, state_col: Option<usize>) -> HashM
     m
 }
 
+fn sock_domain(fd: u32) -> Option<(i32, bool)> {
+    let mut dom: libc::c_int = 0;
+    let mut len = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+    // SAFETY: getsockopt with correctly sized out-parameters on an fd we hold.
+    let r = unsafe { libc::getsockopt(fd as i32, libc::SOL_SOCKET, libc::SO_DOMAIN, &mut dom as *mut _ as *mut libc::c_void, &mut len) };
+    if r != 0 {
+        return None;
+    }
+    let mut acc: libc::c_int = 0;
+    let mut len = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+    // SAFETY: as above.
+    let r = unsafe { libc::getsockopt(fd as i32, libc::SOL_SOCKET, libc::SO_ACCEPTCONN, &mut acc as *mut _ as *mut libc::c_void, &mut len) };
+    Some((dom, r == 0 && acc != 0))
+}
+
+fn family_name(dom: i32) -> &'static str {
+    match dom {
+        libc::AF_UNIX => "unix",
+        libc::AF_INET => "inet",
+        libc::AF_INET6 => "inet6",
+        libc::AF_NETLINK => "netlink",
+        libc::AF_PACKET => "packet",
+        _ => "other",
+    }
+}
+
 pub fn check() -> NetCheck {
     let mut tables: Vec<(&str, HashMap<u64, bool>)> = vec![
         ("tcp", socket_table("tcp", 9, Some(3))),
@@ -87,14 +113,22 @@ pub fn check() -> NetCheck {
             else {
                 continue;
             };
-            let (family, listening) = tables
-                .iter()
-                .find_map(|(n, m)| m.get(&inode).map(|l| (n.to_string(), *l)))
-                .unwrap_or(("other (netlink or unknown)".into(), false));
+            // Ask the kernel about the socket itself; this works even for
+            // sockets inherited from another network namespace, which do not
+            // appear in this namespace's /proc/self/net tables.
+            let (family, listening) = match sock_domain(fd) {
+                Some((dom, listen)) => (family_name(dom).to_string(), listen),
+                None => tables
+                    .iter()
+                    .find_map(|(n, m)| m.get(&inode).map(|l| (n.to_string(), *l)))
+                    .unwrap_or(("unknown".into(), false)),
+            };
             sockets.push(SocketInfo { fd, inode, family, listening });
         }
     }
-    let network_sockets = sockets.iter().filter(|s| s.family != "unix").count();
+    // Netlink is local kernel IPC, not network traffic, but it is still
+    // reported in `sockets`.
+    let network_sockets = sockets.iter().filter(|s| s.family != "unix" && s.family != "netlink").count();
     let listening_sockets = sockets.iter().filter(|s| s.listening).count();
 
     let interfaces: Vec<String> = std::fs::read_to_string("/proc/self/net/dev")

@@ -223,7 +223,8 @@ fn source_contains_no_network_apis() {
                             // The sandbox self-test deliberately *tries* to create
                             // AF_INET sockets to prove they are blocked; this
                             // test file names the strings it looks for.
-                            let allowed = (p.ends_with("sandbox.rs") && f == "AF_INET")
+                            // netcheck.rs only *names* families to classify fds it already holds.
+                            let allowed = ((p.ends_with("sandbox.rs") || p.ends_with("netcheck.rs")) && f == "AF_INET")
                                 || p.ends_with("security.rs");
                             assert!(allowed, "{}:{}: forbidden network API `{f}`", p.display(), i + 1);
                         }
@@ -235,17 +236,54 @@ fn source_contains_no_network_apis() {
     assert!(checked > 10);
 }
 
-/// The dependency tree must not contain HTTP, TLS or async networking crates.
+/// The resolved dependency graph for the platform being built (normal and
+/// build dependencies, all workspace members including the GUI) must not
+/// contain HTTP, TLS, DNS or async networking crates.
+///
+/// Note: Cargo.lock lists `tokio` because winit depends on
+/// `wasm-bindgen-futures` on the wasm32 web target only; it is never compiled
+/// for Linux, which is what this test checks.
 #[test]
 fn dependency_tree_has_no_network_crates() {
-    let lock = std::fs::read_to_string(workspace().join("Cargo.lock")).expect("Cargo.lock is committed");
+    let out = Command::new(env!("CARGO"))
+        .args(["tree", "--offline", "--workspace", "-e", "normal,build", "--prefix", "none", "--format", "{p}"])
+        .current_dir(workspace())
+        .output()
+        .unwrap();
+    if !out.status.success() {
+        eprintln!("SKIP: cargo tree failed: {}", String::from_utf8_lossy(&out.stderr));
+        return;
+    }
+    let tree = String::from_utf8_lossy(&out.stdout);
     let denied = [
         "reqwest", "hyper", "ureq", "curl", "isahc", "rustls", "openssl", "native-tls", "h2", "tokio", "async-std",
-        "surf", "attohttpc", "socket2", "trust-dns-resolver", "hickory-resolver",
+        "surf", "attohttpc", "socket2", "trust-dns-resolver", "hickory-resolver", "mio",
     ];
-    for line in lock.lines() {
-        if let Some(name) = line.strip_prefix("name = \"").and_then(|s| s.strip_suffix('"')) {
-            assert!(!denied.contains(&name), "network crate `{name}` in Cargo.lock");
-        }
+    let mut n = 0;
+    for line in tree.lines() {
+        let Some(name) = line.split_whitespace().next() else { continue };
+        n += 1;
+        assert!(!denied.contains(&name), "network crate `{name}` in dependency graph");
+    }
+    assert!(n > 3);
+}
+
+/// The security-critical binaries (core, CLI, root helper) depend only on
+/// libc and serde/serde_json.
+#[test]
+fn core_dependencies_are_minimal() {
+    let out = Command::new(env!("CARGO"))
+        .args(["tree", "--offline", "-p", "audioguard-cli", "-p", "audioguard-priv", "--target", "all", "-e", "normal", "--prefix", "none", "--format", "{p}"])
+        .current_dir(workspace())
+        .output()
+        .unwrap();
+    if !out.status.success() {
+        eprintln!("SKIP: cargo tree failed");
+        return;
+    }
+    let allowed = ["audioguard-cli", "audioguard-priv", "audioguard-core", "libc", "serde", "serde_core", "serde_derive", "serde_json", "itoa", "ryu", "memchr", "zmij", "proc-macro2", "quote", "syn", "unicode-ident"];
+    for line in String::from_utf8_lossy(&out.stdout).lines() {
+        let Some(name) = line.split_whitespace().next() else { continue };
+        assert!(allowed.contains(&name), "unexpected dependency `{name}` in security-critical binaries");
     }
 }

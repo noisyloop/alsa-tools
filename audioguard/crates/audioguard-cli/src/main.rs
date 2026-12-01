@@ -102,6 +102,9 @@ fn parse_args() -> Result<Opts, String> {
 }
 
 fn main() -> ExitCode {
+    // Exit quietly when the output pipe closes (e.g. `audioguard inspect | head`).
+    // SAFETY: setting a signal disposition at startup, before any threads.
+    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
     let o = match parse_args() {
         Ok(o) => o,
         Err(e) => {
