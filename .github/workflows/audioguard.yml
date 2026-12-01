@@ -1,0 +1,35 @@
+name: audioguard
+
+on:
+  push:
+    paths: ["audioguard/**", ".github/workflows/audioguard.yml"]
+  pull_request:
+    paths: ["audioguard/**", ".github/workflows/audioguard.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: audioguard
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends strace acl
+      - name: Unit and security tests
+        run: cargo test --locked
+      - name: Build GUI
+        run: cargo build --locked -p audioguard-gui
+      - name: Release build
+        run: cargo build --release --locked -p audioguard-cli -p audioguard-priv
+      - name: Verify no network
+        run: scripts/verify-no-network.sh ./target/release/audioguard
+      - name: Verify no capture
+        run: scripts/verify-no-capture.sh ./target/release/audioguard
+      - name: Privileged helper round trip (disposable CI VM)
+        run: sudo AUDIOGUARD_DISPOSABLE=1 scripts/priv-roundtrip-disposable.sh ./target/release/audioguard-priv
+      - name: Reproducible build
+        run: scripts/reproducible-build.sh

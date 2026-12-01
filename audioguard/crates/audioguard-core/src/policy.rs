@@ -41,8 +41,10 @@ SUBSYSTEM==\"sound\", KERNEL==\"pcmC[0-9]*D[0-9]*c\", OWNER=\"root\", GROUP=\"ro
 
 pub const CODEC_RULE: &str = "\
 # AudioGuard codec-verb lockdown (generated; do not edit).
-# ALSA hwdep nodes accept raw codec commands (e.g. HDA verbs via hda-verb),
-# which can reconfigure jacks at runtime. They become root-only.
+# ALSA hwdep nodes accept raw hardware commands (e.g. HDA verbs via hda-verb),
+# which can reconfigure jacks at runtime. They become root-only. (The HDA
+# driver already requires CAP_SYS_RAWIO to open its hwdep node; this adds a
+# file-permission layer and covers other drivers' hwdep nodes.)
 # Note: this also affects non-HDA hwdep nodes and tools such as hdajackretask
 # and hda-verb, which then need root.
 # Undo with: sudo audioguard-priv unlock-codec

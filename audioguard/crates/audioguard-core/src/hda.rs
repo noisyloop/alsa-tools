@@ -425,6 +425,44 @@ pub fn read_codecs(root: &SysRoot) -> Vec<Codec> {
     out.into_values().collect()
 }
 
+/// Evidence of HDA firmware patches applied at boot (persistent retasking),
+/// e.g. hdajackretask's "Install boot override": a firmware file plus an
+/// `options snd-hda-intel patch=...` modprobe line. Read-only.
+pub fn read_boot_patches(root: &SysRoot) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(v) = read_trim(&root.path("/sys/module/snd_hda_intel/parameters/patch")) {
+        let vals: Vec<&str> = v.split(',').map(|x| x.trim()).filter(|x| !x.is_empty() && *x != "(null)").collect();
+        if !vals.is_empty() {
+            out.push(format!("loaded module parameter snd_hda_intel patch={}", vals.join(",")));
+        }
+    }
+    for dir in ["/etc/modprobe.d", "/run/modprobe.d", "/usr/lib/modprobe.d", "/lib/modprobe.d", "/usr/local/lib/modprobe.d"] {
+        for f in list_dir(&root.path(dir)) {
+            if !f.ends_with(".conf") {
+                continue;
+            }
+            let Some(text) = read_trim(&root.path(&format!("{dir}/{f}"))) else { continue };
+            for line in text.lines() {
+                let l = line.trim();
+                if l.starts_with('#') {
+                    continue;
+                }
+                if l.starts_with("options") && (l.contains("snd-hda-intel") || l.contains("snd_hda_intel")) && l.contains("patch=") {
+                    out.push(format!("{dir}/{f}: {l}"));
+                }
+            }
+        }
+    }
+    for fw in ["/lib/firmware/hda-jack-retask.fw", "/usr/lib/firmware/hda-jack-retask.fw"] {
+        if root.path(fw).exists() {
+            out.push(format!("{fw} present (hdajackretask boot override)"));
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -501,6 +539,20 @@ Node 0x1e [Pin Complex] wcaps 0x400781: Stereo Digital
         assert!(!p.overridden());
         p.user_cfg = Some(0x01a19830);
         assert!(p.overridden());
+    }
+
+    #[test]
+    fn boot_patch_detection() {
+        let d = std::env::temp_dir().join(format!("ag-bp-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("etc/modprobe.d")).unwrap();
+        std::fs::create_dir_all(d.join("sys/module/snd_hda_intel/parameters")).unwrap();
+        std::fs::write(d.join("etc/modprobe.d/hda-jack-retask.conf"), "# x\noptions snd-hda-intel patch=hda-jack-retask.fw\n").unwrap();
+        std::fs::write(d.join("etc/modprobe.d/other.conf"), "options snd-hda-intel model=auto\n").unwrap();
+        std::fs::write(d.join("sys/module/snd_hda_intel/parameters/patch"), "(null),(null)\n").unwrap();
+        let r = read_boot_patches(&SysRoot::new(&d));
+        assert_eq!(r.len(), 1, "{r:?}");
+        assert!(r[0].contains("patch=hda-jack-retask.fw"));
+        std::fs::remove_dir_all(d).unwrap();
     }
 
     #[test]

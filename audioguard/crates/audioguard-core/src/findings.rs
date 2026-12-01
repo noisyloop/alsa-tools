@@ -202,24 +202,41 @@ pub fn analyze(inv: &Inventory) -> Vec<Finding> {
         }
     }
     for n in inv.device_nodes.iter().filter(|n| n.kind == NodeKind::Hwdep) {
+        // HDA codec hwdep nodes additionally require CAP_SYS_RAWIO at open()
+        // (hda_hwdep_open() in sound/hda/common/hwdep.c), so file permissions
+        // alone do not let an unprivileged user send verbs to an HDA codec.
+        let is_hda = inv.codecs.iter().any(|c| c.hwdep_node.as_deref() == Some(n.path.as_str()));
         if n.readable_by_me || n.writable_by_me {
-            out.push(f(
-                Category::PotentialExposure,
-                n.path.clone(),
-                format!("{} (codec command interface) is accessible to uid {uid}", n.path),
-                format!(
-                    "Permissions {}. The hwdep node accepts raw codec commands (e.g. HDA verbs via hda-verb), \
-                     which can change pin configuration — including enabling input on an output jack — at runtime. \
-                     Enable codec-verb lockdown to make it root-only.",
-                    n.perm_string()
-                ),
-            ));
+            if is_hda {
+                out.push(f(
+                    Category::Info,
+                    n.path.clone(),
+                    format!("{} (HDA codec command interface): file permissions allow uid {uid}", n.path),
+                    format!(
+                        "Permissions {}. The HDA driver additionally requires CAP_SYS_RAWIO to open this node \
+                         (kernel source: hda_hwdep_open), so unprivileged processes still cannot send raw codec \
+                         verbs. Codec-verb lockdown adds a second, file-permission layer.",
+                        n.perm_string()
+                    ),
+                ));
+            } else {
+                out.push(f(
+                    Category::PotentialExposure,
+                    n.path.clone(),
+                    format!("{} (hardware-dependent command interface) is accessible to uid {uid}", n.path),
+                    format!(
+                        "Permissions {}. This hwdep node is not an HDA codec; what it accepts depends on the \
+                         driver and may include device configuration commands. Codec-verb lockdown makes it root-only.",
+                        n.perm_string()
+                    ),
+                ));
+            }
         } else if n.root_only() {
             out.push(f(
                 Category::VerifiedProtection,
                 n.path.clone(),
                 format!("{} is root-only", n.path),
-                "Unprivileged processes cannot send codec commands through this node.",
+                "Unprivileged processes cannot open this hardware command interface.",
             ));
         }
     }
@@ -241,7 +258,8 @@ pub fn analyze(inv: &Inventory) -> Vec<Finding> {
                 format!(
                     "Pins: {}. Their Pin Capabilities include input, so a root-level reconfiguration (sysfs \
                      user_pin_configs + reconfig{}, raw verbs via the hwdep node, or a firmware patch at boot) \
-                     could turn a connected headphone/speaker into a microphone (the SPEAKE(a)R technique). \
+                     could turn a connected headphone/speaker into a microphone (the SPEAKE(a)R technique). On Linux \
+                     each of these requires root (CAP_SYS_RAWIO for verbs, root-only sysfs files, boot config). \
                      They are currently configured as outputs. This is a hardware capability, not evidence of use.",
                     retaskable.join("; "),
                     if c.reconfig_interface { ", present on this kernel" } else { ", not present on this kernel" }
@@ -296,6 +314,18 @@ pub fn analyze(inv: &Inventory) -> Vec<Finding> {
                 "/proc/asound codec dump not readable; input capability of pins cannot be assessed.",
             ));
         }
+    }
+
+    for b in &inv.hda_boot_patches {
+        out.push(f(
+            Category::DetectedConfiguration,
+            "HDA boot configuration",
+            "HD Audio firmware patch / boot-time pin override configured",
+            format!(
+                "{b}. A patch file can change jack (pin) configuration every boot, e.g. hdajackretask's \
+                 'Install boot override'. Expected if you set it up; otherwise inspect the file."
+            ),
+        ));
     }
 
     // --- USB audio ---

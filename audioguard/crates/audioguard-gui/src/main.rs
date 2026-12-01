@@ -355,15 +355,15 @@ impl App {
             "Overview",
             &format!("{} sound card(s) · {} HD Audio codec(s) · {} USB audio device(s)", d.inv.cards.len(), d.inv.codecs.len(), d.inv.usb_devices.len()),
         );
-        ui.horizontal_wrapped(|ui| {
-            for (cat, n) in findings::counts(&d.findings) {
+        let counts = findings::counts(&d.findings);
+        let avail = ui.available_width() - 30.0;
+        ui.columns(counts.len(), |cols| {
+            for (col, (cat, n)) in cols.iter_mut().zip(counts) {
                 let c = cat_color(cat);
-                egui::Frame::new().fill(PANEL).corner_radius(8).inner_margin(12).stroke(egui::Stroke::new(1.0, c.gamma_multiply(0.6))).show(ui, |ui| {
-                    ui.set_min_width(150.0);
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new(n.to_string()).size(28.0).strong().color(if n > 0 { c } else { TEXT_DIM }));
-                        ui.label(RichText::new(cat.label()).size(11.0).color(c));
-                    });
+                egui::Frame::new().fill(PANEL).corner_radius(8).inner_margin(10).stroke(egui::Stroke::new(1.0, c.gamma_multiply(0.6))).show(col, |ui| {
+                    ui.set_width((avail / 6.0 - 28.0).max(60.0));
+                    ui.label(RichText::new(n.to_string()).size(28.0).strong().color(if n > 0 { c } else { TEXT_DIM }));
+                    ui.label(RichText::new(cat.label()).size(10.5).color(c));
                 });
             }
         });
@@ -387,7 +387,7 @@ impl App {
                 &if caps.is_empty() { "no capture nodes".to_string() } else if locked { format!("all {} inaccessible to you — verified", caps.len()) } else { "accessible to your user".to_string() },
             );
             status_line(ui, Some(sys.capture_rule == policy::FileState::Installed), "Capture lockdown udev rule", &format!("{:?}", sys.capture_rule));
-            status_line(ui, Some(sys.codec_rule == policy::FileState::Installed), "Codec-verb lockdown udev rule", &format!("{:?}", sys.codec_rule));
+            status_line(ui, Some(sys.codec_rule == policy::FileState::Installed), "Hardware command (hwdep) lockdown rule", &format!("{:?}", sys.codec_rule));
             status_line(ui, Some(d.net.passes()), "Network isolation of AudioGuard", if d.net.passes() { "no network sockets — verified" } else { "FAILED" });
         });
         ui.add_space(10.0);
@@ -644,12 +644,12 @@ impl App {
                 "Makes every ALSA capture node root-only and stops logind from granting your session an ACL on it. The kernel then refuses capture by any non-root process — including programs that bypass PipeWire. Playback is untouched.",
             ),
             (
-                "Codec-verb lockdown (HDA hwdep nodes)",
+                "Hardware command (hwdep) lockdown",
                 sys.codec_rule.clone(),
                 "sudo audioguard-priv lock-codec",
                 "sudo audioguard-priv unlock-codec",
                 policy::CODEC_RULE,
-                "Makes /dev/snd/hwC*D* root-only so unprivileged processes cannot send raw codec verbs to retask jacks at runtime.",
+                "Makes /dev/snd/hwC*D* root-only. The HDA driver already requires CAP_SYS_RAWIO to open its node; this adds a file-permission layer and covers other drivers' hwdep nodes.",
             ),
         ] {
             let on = state == policy::FileState::Installed;

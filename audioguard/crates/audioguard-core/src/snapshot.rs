@@ -42,6 +42,7 @@ impl Change {
             || k.starts_with("node:")
             || k.starts_with("module:")
             || k.starts_with("usb:")
+            || k.starts_with("hda_boot_patch:")
     }
 }
 
@@ -89,6 +90,9 @@ pub fn baseline_from(inv: &Inventory) -> Baseline {
                 d.microphone_terminals().len()
             ),
         );
+    }
+    for b in &inv.hda_boot_patches {
+        m.insert(format!("hda_boot_patch:{b}"), "present".into());
     }
     for md in &inv.audio_modules {
         m.insert(format!("module:{md}"), "loaded".into());

@@ -51,6 +51,9 @@ pub struct Inventory {
     pub pipewire: Option<pipewire::PwGraph>,
     pub pipewire_error: Option<String>,
     pub audio_modules: Vec<String>,
+    /// Persistent HDA firmware patches / boot-time pin overrides.
+    #[serde(default)]
+    pub hda_boot_patches: Vec<String>,
     /// Limitations of this particular inspection run (missing privileges,
     /// unavailable interfaces...). Shown to the user verbatim.
     pub notes: Vec<String>,
@@ -89,6 +92,7 @@ pub fn inspect(root: &SysRoot, opts: &InspectOptions) -> Inventory {
     inv.codecs = hda::read_codecs(root);
     inv.usb_devices = usb::read_usb_audio_devices(root, &inv.cards);
     inv.audio_modules = alsa::read_audio_modules(root);
+    inv.hda_boot_patches = hda::read_boot_patches(root);
 
     if !opts.skip_mixer && root.is_host() {
         inv.mixers = mixer::read_all(&inv.cards);

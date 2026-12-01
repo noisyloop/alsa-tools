@@ -98,7 +98,7 @@ pub fn topology(ui: &mut egui::Ui, inv: &Inventory) {
             (RED, "capture active"),
             (AMBER, "capture available to you"),
             (GREEN, "blocked for you / playback"),
-            (ORANGE, "codec command interface open to you"),
+            (ORANGE, "hwdep node file-accessible to you"),
             (BLUE, "hardware"),
         ],
     );
@@ -144,7 +144,7 @@ pub fn topology(ui: &mut egui::Ui, inv: &Inventory) {
                 NodeKind::PcmCapture if me => (AMBER, "capture · you can record".into()),
                 NodeKind::PcmCapture => (GREEN, "capture · blocked for you".into()),
                 NodeKind::PcmPlayback => (GREEN, if active { "playback · in use".into() } else { "playback".into() }),
-                NodeKind::Hwdep if me => (ORANGE, "codec commands · open to you".into()),
+                NodeKind::Hwdep if me => (ORANGE, "hwdep · file permissions allow you".into()),
                 NodeKind::Hwdep => (GREEN, "codec commands · blocked".into()),
                 _ => continue,
             };

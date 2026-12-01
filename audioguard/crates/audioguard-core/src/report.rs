@@ -213,6 +213,7 @@ pub fn full_report(inv: &Inventory, findings: &[Finding]) -> String {
         let _ = writeln!(s, "  {} {:?} {}", p.node_path(), p.direction, p.name);
     }
     let _ = writeln!(s, "\n--- HD Audio codecs ---\n{}", codecs_text(inv));
+    let _ = writeln!(s, "Boot-time HDA patches: {}\n", if inv.hda_boot_patches.is_empty() { "none found".into() } else { inv.hda_boot_patches.join("; ") });
     let _ = writeln!(s, "--- USB audio devices ---\n{}", usb_text(inv));
     let _ = writeln!(s, "--- Device nodes ---\n{}", nodes_text(inv));
     let _ = writeln!(s, "\n--- Processes ---\n{}", processes_text(inv));
