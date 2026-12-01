@@ -1,0 +1,16 @@
+[package]
+name = "audioguard-priv"
+description = "AudioGuard privileged helper: fixed, reversible udev capture-lockdown operations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "audioguard-priv"
+path = "src/main.rs"
+
+[dependencies]
+audioguard-core = { path = "../audioguard-core" }
+libc.workspace = true
+serde.workspace = true
+serde_json.workspace = true

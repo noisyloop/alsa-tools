@@ -1,0 +1,25 @@
+[
+  { "id": 0, "type": "PipeWire:Interface:Core", "info": { "version": "1.0.5", "props": {} } },
+  { "id": 40, "type": "PipeWire:Interface:Node", "info": { "state": "running", "props": {
+      "node.name": "alsa_input.pci-0000_00_1f.3.analog-stereo", "node.description": "Built-in Audio Analog Stereo",
+      "media.class": "Audio/Source", "device.api": "alsa", "api.alsa.path": "front:0", "factory.name": "api.alsa.pcm.source" } } },
+  { "id": 41, "type": "PipeWire:Interface:Node", "info": { "state": "running", "props": {
+      "node.name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "node.description": "Built-in Audio Analog Stereo",
+      "media.class": "Audio/Sink", "device.api": "alsa", "api.alsa.path": "front:0", "factory.name": "api.alsa.pcm.sink" } } },
+  { "id": 50, "type": "PipeWire:Interface:Node", "info": { "state": "suspended", "props": {
+      "node.name": "virtual-mic", "node.description": "Virtual Microphone",
+      "media.class": "Audio/Source/Virtual", "factory.name": "support.null-audio-sink" } } },
+  { "id": 60, "type": "PipeWire:Interface:Node", "info": { "state": "running", "props": {
+      "node.name": "Firefox", "media.name": "AudioCallbackDriver", "media.class": "Stream/Input/Audio",
+      "application.name": "Firefox", "application.process.id": 4242, "application.process.binary": "firefox" } } },
+  { "id": 61, "type": "PipeWire:Interface:Node", "info": { "state": "running", "props": {
+      "node.name": "OBS", "media.class": "Stream/Input/Audio",
+      "application.name": "OBS", "application.process.id": "5151", "application.process.binary": "obs" } } },
+  { "id": 62, "type": "PipeWire:Interface:Node", "info": { "state": "running", "props": {
+      "node.name": "spotify", "media.class": "Stream/Output/Audio",
+      "application.name": "Spotify", "application.process.id": 777 } } },
+  { "id": 70, "type": "PipeWire:Interface:Link", "info": { "output-node-id": 40, "input-node-id": 60, "state": "active" } },
+  { "id": 71, "type": "PipeWire:Interface:Link", "info": { "output-node-id": 40, "input-node-id": 60, "state": "active" } },
+  { "id": 72, "type": "PipeWire:Interface:Link", "info": { "output-node-id": 41, "input-node-id": 61, "state": "active" } },
+  { "id": 73, "type": "PipeWire:Interface:Link", "info": { "output-node-id": 62, "input-node-id": 41, "state": "active" } }
+]
