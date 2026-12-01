@@ -1,0 +1,32 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Run an AudioGuard program inside a fresh, empty network namespace
+# (only a loopback interface, no route anywhere). This is enforced by the
+# kernel and is independent of AudioGuard's own seccomp/Landlock sandbox.
+#
+# Requires unprivileged user namespaces. If they are disabled (sysctl
+# kernel.unprivileged_userns_clone=0, or Ubuntu's AppArmor userns
+# restriction without the AudioGuard profile), the program still runs with
+# its built-in sandbox and a warning is printed.
+set -eu
+if [ "$#" -eq 0 ]; then
+    echo "usage: audioguard-isolated <audioguard|audioguard-gui> [args...]" >&2
+    exit 2
+fi
+case "$(basename -- "$1")" in
+    audioguard|audioguard-gui) ;;
+    *) echo "audioguard-isolated: only runs audioguard programs" >&2; exit 2 ;;
+esac
+if command -v unshare >/dev/null 2>&1; then
+    # Keep the real uid visible inside the namespace (util-linux >= 2.38);
+    # fall back to mapping to uid 0 inside the namespace on older versions.
+    # Neither grants any privilege outside the namespace.
+    if unshare --map-current-user -n true 2>/dev/null; then
+        exec unshare --map-current-user -n -- "$@"
+    elif unshare -rn true 2>/dev/null; then
+        exec unshare -rn -- "$@"
+    fi
+fi
+echo "audioguard-isolated: WARNING: could not create a network namespace (user namespaces disabled);" >&2
+echo "                     continuing with AudioGuard's built-in seccomp/Landlock network block only." >&2
+exec "$@"

@@ -1,0 +1,16 @@
+[package]
+name = "audioguard-gui"
+description = "AudioGuard native desktop interface (egui, no web view, no server)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "audioguard-gui"
+path = "src/main.rs"
+
+[dependencies]
+audioguard-core = { path = "../audioguard-core" }
+# Default features are disabled to keep the tree small: no accessibility
+# bridge over D-Bus, no persistence, no web support.
+eframe = { version = "0.37", default-features = false, features = ["glow", "x11", "wayland", "default_fonts"] }

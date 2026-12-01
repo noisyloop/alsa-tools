@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# AppArmor profile for the unprivileged AudioGuard programs.
+#
+# Ships in COMPLAIN mode: violations are logged, not blocked. It has not been
+# validated in enforce mode on every distribution. To enforce after checking
+# the logs (journalctl -k | grep audioguard):
+#   sudo aa-enforce /etc/apparmor.d/audioguard
+#
+# It denies network sockets and the audio PCM/hwdep nodes, which duplicates the
+# programs' own seccomp/Landlock sandbox with a mandatory-access-control layer
+# that root-installed policy controls.
+abi <abi/3.0>,
+include <tunables/global>
+
+profile audioguard /usr/{local/,}bin/audioguard{,-gui} flags=(complain) {
+  include <abstractions/base>
+  include <abstractions/fonts>
+  include <abstractions/X>
+  include <abstractions/wayland>
+  include <abstractions/dri-enumerate>
+  include <abstractions/mesa>
+
+  # No network, ever. UNIX sockets are needed for X11/Wayland/PipeWire.
+  network unix,
+  deny network inet,
+  deny network inet6,
+  deny network packet,
+  deny network raw,
+
+  # Read-only system inspection.
+  /proc/ r,
+  /proc/** r,
+  /sys/** r,
+  /etc/** r,
+  /usr/** r,
+  ptrace (read),
+
+  # Audio nodes: metadata and read-only mixer only; never PCM or hwdep.
+  /dev/snd/ r,
+  /dev/snd/controlC* r,
+  deny /dev/snd/pcm* rwx,
+  deny /dev/snd/hwC* rwx,
+  deny /dev/snd/midi* rwx,
+
+  /dev/dri/** rw,
+  /dev/null rw,
+  /dev/urandom r,
+
+  # Local state and the user-level WirePlumber policy.
+  owner @{HOME}/.local/state/audioguard/ rw,
+  owner @{HOME}/.local/state/audioguard/** rwk,
+  owner @{HOME}/.config/wireplumber/ rw,
+  owner @{HOME}/.config/wireplumber/** rw,
+  owner @{HOME}/.cache/** rw,
+
+  # Helpers.
+  /usr/bin/pw-dump ix,
+  owner /run/user/*/pipewire-0 rw,
+  /usr/bin/systemctl ix,
+  owner /run/user/*/bus rw,
+  owner /run/user/*/systemd/private rw,
+  /usr/bin/sudo PUx,
+  /usr/{local/,}bin/audioguard-priv PUx,
+  /usr/bin/unshare ix,
+}

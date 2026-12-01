@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=AudioGuard
+GenericName=Audio Privacy Inspector
+Comment=Inspect and control which audio hardware can record (offline)
+Exec=audioguard-isolated audioguard-gui
+Icon=audio-input-microphone-muted
+Terminal=false
+Categories=AudioVideo;Audio;Security;System;
+Keywords=microphone;privacy;alsa;pipewire;recording;

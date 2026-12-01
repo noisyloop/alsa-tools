@@ -1,0 +1,12 @@
+[package]
+name = "audioguard-core"
+description = "Read-only Linux audio hardware inspection and capture-lockdown policy library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version = "1.74"
+
+[dependencies]
+libc.workspace = true
+serde.workspace = true
+serde_json.workspace = true

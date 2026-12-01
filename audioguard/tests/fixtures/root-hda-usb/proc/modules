@@ -1,0 +1,4 @@
+snd_usb_audio 380928 2 - Live 0x0
+snd_hda_intel 61440 3 - Live 0x0
+snd_aloop 36864 0 - Live 0x0
+ext4 1 1 - Live 0x0
